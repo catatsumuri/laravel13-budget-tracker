@@ -1,25 +1,105 @@
-# Laravel + React Starter Kit
+# Laravel13 Budget Tracker
 
-## Introduction
+> **⚠️ This is a Proof of Concept (POC) for the [Laravel 13 AI SDK](https://github.com/laravel/ai).**
+> It is not intended for production use. The primary purpose is to demonstrate how the Laravel AI SDK can be integrated into a real application to power natural language expense parsing.
 
-Our React starter kit provides a robust, modern starting point for building Laravel applications with a React frontend using [Inertia](https://inertiajs.com).
+## What This Demonstrates
 
-Inertia allows you to build modern, single-page React applications using classic server-side routing and controllers. This lets you enjoy the frontend power of React combined with the incredible backend productivity of Laravel and lightning-fast Vite compilation.
+- Using `laravel/ai` structured output agents (`HasStructuredOutput`) to parse free-form text into typed data
+- Defining JSON schemas with `JsonSchema` for OpenAI structured output
+- Tracking token usage and calculating API costs per request
+- Integrating AI features into a Laravel 13 + Inertia.js + React stack
 
-This React starter kit utilizes React 19, TypeScript, Tailwind, and the [shadcn/ui](https://ui.shadcn.com) and [radix-ui](https://www.radix-ui.com) component libraries.
+## Tech Stack
 
-## Official Documentation
+| Layer | Package |
+|---|---|
+| Backend | Laravel 13, PHP 8.5 |
+| AI SDK | `laravel/ai` |
+| Frontend | Inertia.js v2, React 19, Tailwind CSS v4 |
+| Auth | Laravel Fortify |
+| Routing | Laravel Wayfinder |
+| Testing | Pest v4 |
 
-Documentation for all Laravel starter kits can be found on the [Laravel website](https://laravel.com/docs/starter-kits).
+## Getting Started
 
-## Contributing
+### 1. Clone and install dependencies
 
-Thank you for considering contributing to our starter kit! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+git clone <repo>
+cd laravel13-budget-tracker
+composer install
+npm install
+```
 
-## Code of Conduct
+### 2. Configure environment
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-## License
+### 3. Set your OpenAI API key
 
-The Laravel + React starter kit is open-sourced software licensed under the MIT license.
+This is the only AI-related configuration required:
+
+```env
+OPENAI_API_KEY=sk-...
+```
+
+### 4. (Optional) Tune cost tracking
+
+The app displays the estimated API cost per parse request. Defaults are set for `gpt-4o`. Adjust if you are using a different model:
+
+```env
+USD_JPY_RATE=160
+AI_INPUT_COST_PER_MILLION=2.50
+AI_OUTPUT_COST_PER_MILLION=10.00
+```
+
+### 5. Run migrations and start the server
+
+```bash
+vendor/bin/sail up -d
+vendor/bin/sail artisan migrate
+vendor/bin/sail npm run build
+```
+
+## How It Works
+
+1. Enter expenses as free-form text — Japanese or English, any format
+2. Click **Parse with AI** — the text is sent to `ExpenseParser`, a structured output agent powered by the Laravel AI SDK
+3. The agent returns a typed array of expenses (date, description, amount, category)
+4. Review and edit the parsed results in the preview dialog
+5. Save to the database
+
+### The AI Agent
+
+```php
+// app/Ai/Agents/ExpenseParser.php
+
+#[Temperature(0.2)]
+class ExpenseParser implements Agent, HasStructuredOutput
+{
+    use Promptable;
+
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'expenses' => $schema->array()->items(
+                $schema->object([...])->withoutAdditionalProperties()
+            )->required(),
+        ];
+    }
+}
+```
+
+The agent uses OpenAI's structured output feature to guarantee a valid JSON response matching the schema — no regex parsing, no prompt engineering tricks.
+
+## Running Tests
+
+```bash
+vendor/bin/sail artisan test --compact
+```
+
+58 tests covering controllers, the parsing service, and agent faking via `ExpenseParser::fake()`.
